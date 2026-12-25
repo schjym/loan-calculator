@@ -1,0 +1,978 @@
+<!DOCTYPE html>
+<html lang="ko" data-wide>
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>대출 상환 비교 계산기</title>
+<style>
+  :root {
+    --ground: #F6F7F9;
+    --card: #FFFFFF;
+    --fill: #F3F4F6;
+    --text: #111214;
+    --quiet: #6B7078;
+    --faint: #9AA0A8;
+    --key: #000000;
+    --on-key: #FFFFFF;
+    --accent-a: #2563EB;
+    --accent-b: #0F766E;
+    --good: #15803D;
+    --bad: #B91C1C;
+    --warn: #B45309;
+    --radius-card: 20px;
+    --radius-inner: 12px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --ground: #101114;
+      --card: #1B1D22;
+      --fill: rgb(255 255 255 / .07);
+      --text: #F4F5F7;
+      --quiet: #B6BAC4;
+      --faint: #7E8490;
+      --key: #F4F5F7;
+      --on-key: #111214;
+      --accent-a: #60A5FA;
+      --accent-b: #2DD4BF;
+      --good: #4ADE80;
+      --bad: #F87171;
+      --warn: #FBBF24;
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--ground);
+    color: var(--text);
+    font-family: Pretendard, system-ui, -apple-system, sans-serif;
+    font-variant-numeric: tabular-nums;
+    word-break: keep-all;
+    overflow-wrap: break-word;
+    -webkit-tap-highlight-color: transparent;
+  }
+  body {
+    padding: 16px 16px calc(28px + env(safe-area-inset-bottom));
+  }
+  .wrap {
+    max-width: 820px;
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  header {
+    padding: 4px 2px 2px;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  h1 {
+    margin: 0;
+    font-size: 22px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    text-wrap: balance;
+  }
+  .subtitle {
+    margin: 4px 0 0;
+    font-size: 13px;
+    color: var(--quiet);
+  }
+  .grid {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 14px;
+  }
+  @media (min-width: 720px) {
+    .grid {
+      grid-template-columns: 1.05fr 1fr;
+      align-items: start;
+    }
+  }
+  .card {
+    background: var(--card);
+    border-radius: var(--radius-card);
+    padding: 18px;
+    min-width: 0;
+  }
+  .hero {
+    background: #14181F;
+    color: #FFFFFF;
+  }
+  .hero .label {
+    font-size: 13px;
+    color: rgb(255 255 255 / .72);
+    margin: 0;
+  }
+  .hero .big {
+    margin: 6px 0 0;
+    font-size: 32px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    line-height: 1.15;
+  }
+  .hero .big .unit {
+    font-size: 19px;
+    font-weight: 500;
+    color: rgb(255 255 255 / .72);
+    margin-left: 2px;
+  }
+  .hero-sub {
+    margin-top: 14px;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+  .hero-stat {
+    background: rgb(255 255 255 / .1);
+    border-radius: var(--radius-inner);
+    padding: 12px;
+  }
+  .hero-stat .k {
+    font-size: 12px;
+    color: rgb(255 255 255 / .72);
+  }
+  .hero-stat .v {
+    margin-top: 4px;
+    font-size: 16px;
+    font-weight: 700;
+  }
+  .presets {
+    display: flex;
+    gap: 8px;
+    overflow-x: auto;
+    padding-bottom: 2px;
+    margin-bottom: 14px;
+    scrollbar-width: none;
+  }
+  .presets::-webkit-scrollbar { display: none; }
+  .chip {
+    flex: 0 0 auto;
+    min-height: 36px;
+    padding: 0 12px;
+    border: 0;
+    border-radius: 999px;
+    background: var(--fill);
+    color: var(--text);
+    font: inherit;
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: transform 120ms ease-out, opacity 120ms ease-out;
+  }
+  .chip.active {
+    background: var(--key);
+    color: var(--on-key);
+  }
+  .chip:active { transform: scale(.97); }
+  .fields {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .field label {
+    display: flex;
+    justify-content: space-between;
+    font-size: 13px;
+    color: var(--quiet);
+    margin-bottom: 6px;
+  }
+  .field label strong {
+    color: var(--text);
+    font-weight: 600;
+  }
+  .input-box {
+    display: flex;
+    align-items: center;
+    background: var(--fill);
+    border-radius: var(--radius-inner);
+    padding: 0 12px;
+    min-height: 46px;
+    transition: box-shadow 120ms ease-out;
+  }
+  .input-box:focus-within {
+    box-shadow: 0 0 0 2px var(--key);
+  }
+  .input-box input {
+    appearance: none;
+    border: 0;
+    outline: 0;
+    background: transparent;
+    color: var(--text);
+    font: inherit;
+    font-size: 16px;
+    font-weight: 600;
+    width: 100%;
+    min-width: 0;
+  }
+  .input-box .unit {
+    font-size: 13px;
+    color: var(--quiet);
+    margin-left: 6px;
+    flex: 0 0 auto;
+  }
+  .row-2 {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+  .quick-row {
+    display: flex;
+    gap: 6px;
+    margin-top: 6px;
+    flex-wrap: wrap;
+  }
+  .quick-btn {
+    border: 0;
+    border-radius: 8px;
+    background: var(--fill);
+    color: var(--quiet);
+    font: inherit;
+    font-size: 12px;
+    font-weight: 500;
+    padding: 5px 9px;
+    min-height: 30px;
+    cursor: pointer;
+  }
+  .quick-btn:active { transform: scale(.97); }
+  .seg {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    background: var(--fill);
+    padding: 3px;
+    border-radius: var(--radius-inner);
+    gap: 3px;
+  }
+  .seg button {
+    border: 0;
+    border-radius: 9px;
+    min-height: 38px;
+    background: transparent;
+    color: var(--quiet);
+    font: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: transform 120ms ease-out;
+  }
+  .seg button.active {
+    background: var(--card);
+    color: var(--text);
+  }
+  .seg button:active { transform: scale(.97); }
+  .section-title {
+    margin: 0 0 12px;
+    font-size: 15px;
+    font-weight: 700;
+  }
+  .compare-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 14px;
+  }
+  .compare-table th {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--quiet);
+    text-align: right;
+    padding: 0 0 8px;
+  }
+  .compare-table th:first-child { text-align: left; }
+  .compare-table td {
+    padding: 9px 0;
+    text-align: right;
+    font-weight: 600;
+  }
+  .compare-table td:first-child {
+    text-align: left;
+    font-weight: 500;
+    color: var(--quiet);
+  }
+  .bar-group {
+    margin-top: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .bar-item .top {
+    display: flex;
+    justify-content: space-between;
+    font-size: 13px;
+    margin-bottom: 5px;
+  }
+  .bar-track {
+    height: 10px;
+    border-radius: 999px;
+    background: var(--fill);
+    overflow: hidden;
+  }
+  .bar-fill {
+    height: 100%;
+    border-radius: 999px;
+    transition: width 180ms ease-out;
+  }
+  .bar-a { background: var(--accent-a); }
+  .bar-b { background: var(--accent-b); }
+  .delta-box {
+    margin-top: 14px;
+    background: var(--fill);
+    border-radius: var(--radius-inner);
+    padding: 12px 14px;
+    font-size: 13px;
+    line-height: 1.45;
+  }
+  .delta-box strong { color: var(--text); }
+  .error-msg {
+    background: rgb(185 28 28 / .1);
+    color: var(--bad);
+    border-radius: var(--radius-inner);
+    padding: 10px 12px;
+    font-size: 13px;
+    font-weight: 600;
+    display: none;
+  }
+  .error-msg.show { display: block; }
+  .toggle-btn {
+    width: 100%;
+    min-height: 44px;
+    border: 0;
+    border-radius: var(--radius-inner);
+    background: var(--fill);
+    color: var(--text);
+    font: inherit;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 14px;
+    transition: transform 120ms ease-out;
+  }
+  .toggle-btn:active { transform: scale(.98); }
+  .sched-wrap {
+    margin-top: 12px;
+    overflow-x: auto;
+    display: none;
+  }
+  .sched-wrap.open { display: block; }
+  .sched-table {
+    width: 100%;
+    min-width: 440px;
+    border-collapse: collapse;
+    font-size: 13px;
+  }
+  .sched-table th {
+    font-size: 12px;
+    color: var(--quiet);
+    text-align: right;
+    padding: 6px 4px 8px;
+    font-weight: 600;
+  }
+  .sched-table th:first-child, .sched-table td:first-child { text-align: left; }
+  .sched-table td {
+    text-align: right;
+    padding: 7px 4px;
+  }
+  .sched-table .skip-row td {
+    text-align: center;
+    color: var(--faint);
+    padding: 6px 0;
+    font-size: 12px;
+  }
+  .test-list {
+    margin-top: 10px;
+    display: none;
+    flex-direction: column;
+    gap: 6px;
+    font-size: 13px;
+  }
+  .test-list.open { display: flex; }
+  .test-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 10px;
+    border-radius: 9px;
+    background: var(--fill);
+  }
+  .badge-pass {
+    color: var(--good);
+    font-weight: 700;
+    font-size: 12px;
+    flex: 0 0 auto;
+  }
+  .badge-fail {
+    color: var(--bad);
+    font-weight: 700;
+    font-size: 12px;
+    flex: 0 0 auto;
+  }
+  footer {
+    text-align: center;
+    padding: 8px 4px 0;
+    font-size: 12px;
+    color: var(--quiet);
+    line-height: 1.55;
+  }
+  footer a {
+    color: var(--text);
+    font-weight: 600;
+    text-decoration: none;
+  }
+  .rate-compare {
+    margin-top: 10px;
+    font-size: 13px;
+    color: var(--quiet);
+    line-height: 1.45;
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>대출 상환 비교 계산기</h1>
+      <p class="subtitle">원리금균등 vs 원금균등 · 월 납입액과 총이자를 한눈에</p>
+    </div>
+  </header>
+
+  <div class="card hero" aria-live="polite">
+    <p class="label">원리금균등 매달 상환액</p>
+    <p class="big" id="hero-pmt">0<span class="unit">원</span></p>
+    <div class="hero-sub">
+      <div class="hero-stat">
+        <div class="k">원금균등 첫 달</div>
+        <div class="v" id="hero-ep-first">0원</div>
+      </div>
+      <div class="hero-stat">
+        <div class="k">총이자 차이 (절약액)</div>
+        <div class="v" id="hero-diff">0원</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="grid">
+    <section class="card" aria-label="대출 조건 입력">
+      <div class="presets" id="presets">
+        <button type="button" class="chip" data-principal="10000" data-rate="4.2" data-months="24">전세 1억·2년</button>
+        <button type="button" class="chip active" data-principal="17500" data-rate="4.5" data-months="360">빌라 경매 1.75억</button>
+        <button type="button" class="chip" data-principal="30000" data-rate="4.3" data-months="360">아파트 3억·30년</button>
+        <button type="button" class="chip" data-principal="1000" data-rate="6.0" data-months="12">기준 1,000만·6%</button>
+      </div>
+
+      <div id="error-msg" class="error-msg" role="alert"></div>
+
+      <div class="fields">
+        <div class="field">
+          <label for="principal"><span>대출 원금</span><strong id="principal-kr">1억 7,500만 원</strong></label>
+          <div class="input-box">
+            <input id="principal" type="number" inputmode="numeric" min="0" step="100" value="17500">
+            <span class="unit">만원</span>
+          </div>
+          <div class="quick-row">
+            <button type="button" class="quick-btn" data-add-principal="1000">+1,000만</button>
+            <button type="button" class="quick-btn" data-add-principal="5000">+5,000만</button>
+            <button type="button" class="quick-btn" data-add-principal="-1000">-1,000만</button>
+          </div>
+        </div>
+
+        <div class="row-2">
+          <div class="field">
+            <label for="rate"><span>연 금리</span><strong id="rate-bump-hint"></strong></label>
+            <div class="input-box">
+              <input id="rate" type="number" inputmode="decimal" min="0" max="50" step="0.1" value="4.5">
+              <span class="unit">%</span>
+            </div>
+          </div>
+          <div class="field">
+            <label for="months"><span>상환 기간</span><strong id="years-kr">30년</strong></label>
+            <div class="input-box">
+              <input id="months" type="number" inputmode="numeric" min="1" max="600" step="1" value="360">
+              <span class="unit">개월</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="quick-row">
+          <button type="button" class="quick-btn" data-months="12">1년</button>
+          <button type="button" class="quick-btn" data-months="24">2년</button>
+          <button type="button" class="quick-btn" data-months="120">10년</button>
+          <button type="button" class="quick-btn" data-months="240">20년</button>
+          <button type="button" class="quick-btn" data-months="360">30년</button>
+        </div>
+
+        <div class="field">
+          <label><span>계산 방식</span><strong id="round-label">원 단위 반올림</strong></label>
+          <div class="seg" role="tablist">
+            <button type="button" class="active" data-round="won" role="tab" aria-selected="true">원 단위 반올림</button>
+            <button type="button" data-round="raw" role="tab" aria-selected="false">이론값(소수점)</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="card" aria-label="비교 결과">
+      <h2 class="section-title">상환 방식 비교</h2>
+      <table class="compare-table">
+        <thead>
+          <tr>
+            <th>항목</th>
+            <th>원리금균등</th>
+            <th>원금균등</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>첫 달 상환액</td>
+            <td id="tbl-a-first">0원</td>
+            <td id="tbl-b-first">0원</td>
+          </tr>
+          <tr>
+            <td>마지막 달 상환액</td>
+            <td id="tbl-a-last">0원</td>
+            <td id="tbl-b-last">0원</td>
+          </tr>
+          <tr>
+            <td>총 이자</td>
+            <td id="tbl-a-int">0원</td>
+            <td id="tbl-b-int">0원</td>
+          </tr>
+          <tr>
+            <td>총 상환액</td>
+            <td id="tbl-a-total">0원</td>
+            <td id="tbl-b-total">0원</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <div class="bar-group">
+        <div class="bar-item">
+          <div class="top">
+            <span>원리금균등 총이자</span>
+            <strong id="bar-a-txt">0원</strong>
+          </div>
+          <div class="bar-track"><div class="bar-fill bar-a" id="bar-a" style="width:100%"></div></div>
+        </div>
+        <div class="bar-item">
+          <div class="top">
+            <span>원금균등 총이자</span>
+            <strong id="bar-b-txt">0원</strong>
+          </div>
+          <div class="bar-track"><div class="bar-fill bar-b" id="bar-b" style="width:90%"></div></div>
+        </div>
+      </div>
+
+      <div class="delta-box" id="delta-box"></div>
+      <p class="rate-compare" id="rate-compare"></p>
+    </section>
+  </div>
+
+  <section class="card">
+    <button type="button" class="toggle-btn" id="sched-toggle" aria-expanded="false">
+      <span>월별 상환 일정표 보기</span>
+      <span id="sched-arrow">열기</span>
+    </button>
+    <div class="sched-wrap" id="sched-wrap">
+      <div class="seg" style="margin-bottom:10px;">
+        <button type="button" class="active" data-sched-mode="a">원리금균등</button>
+        <button type="button" data-sched-mode="b">원금균등</button>
+      </div>
+      <table class="sched-table">
+        <thead>
+          <tr>
+            <th>회차</th>
+            <th>상환원금</th>
+            <th>이자</th>
+            <th>납입액</th>
+            <th>남은 잔액</th>
+          </tr>
+        </thead>
+        <tbody id="sched-body"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="card">
+    <button type="button" class="toggle-btn" id="test-toggle" aria-expanded="false">
+      <span id="test-summary">계산식 검증 (21개 기준 테스트)</span>
+      <span id="test-arrow">실행</span>
+    </button>
+    <div class="test-list" id="test-list"></div>
+  </section>
+
+  <footer>
+    참고용 추정치이며 실제 금융기관의 일할이자·중도상환수수료·금리변동·우대조건과 다를 수 있습니다.<br>
+    <a href="https://creator46946.tistory.com" target="_blank" rel="noopener">head_son블로그 · 인천 부동산·경매 기록</a>
+  </footer>
+</div>
+
+<script>
+"use strict";
+
+// ---- 핵심 계산 로직 ----
+function validateInput(principal, annualRate, months) {
+  if (!Number.isFinite(principal) || !Number.isFinite(annualRate) || !Number.isInteger(months)) {
+    throw new TypeError("입력값이 올바르지 않습니다.");
+  }
+  if (principal < 0) throw new RangeError("원금은 0원 이상이어야 합니다.");
+  if (annualRate < 0) throw new RangeError("금리는 0% 이상이어야 합니다.");
+  if (months <= 0) throw new RangeError("상환기간은 1개월 이상이어야 합니다.");
+  if (months > 600) throw new RangeError("상환기간은 600개월(50년) 이하로 입력해 주세요.");
+}
+
+function equalPaymentRaw(principal, annualRate, months) {
+  validateInput(principal, annualRate, months);
+  const r = annualRate / 12;
+  if (r === 0) return principal / months;
+  return principal * r / (1 - Math.pow(1 + r, -months));
+}
+
+function buildEqualPaymentSchedule(principal, annualRate, months, roundWon) {
+  validateInput(principal, annualRate, months);
+  const r = annualRate / 12;
+  const fixedPmt = roundWon ? Math.round(equalPaymentRaw(principal, annualRate, months)) : equalPaymentRaw(principal, annualRate, months);
+  const schedule = [];
+  let balance = principal;
+  for (let m = 1; m <= months; m++) {
+    const rawInt = balance * r;
+    const interest = roundWon ? Math.round(rawInt) : rawInt;
+    let principalPay, payment;
+    if (m === months) {
+      principalPay = balance;
+      payment = principalPay + interest;
+      balance = 0;
+    } else {
+      principalPay = Math.min(balance, fixedPmt - interest);
+      if (principalPay < 0) principalPay = 0;
+      payment = principalPay + interest;
+      balance -= principalPay;
+    }
+    schedule.push({ month: m, principal: principalPay, interest, payment, balance });
+  }
+  return schedule;
+}
+
+function buildEqualPrincipalSchedule(principal, annualRate, months, roundWon) {
+  validateInput(principal, annualRate, months);
+  const r = annualRate / 12;
+  const monthlyPrincipal = roundWon ? Math.floor(principal / months) : principal / months;
+  const schedule = [];
+  let balance = principal;
+  for (let m = 1; m <= months; m++) {
+    const rawInt = balance * r;
+    const interest = roundWon ? Math.round(rawInt) : rawInt;
+    const principalPay = (m === months) ? balance : monthlyPrincipal;
+    const payment = principalPay + interest;
+    balance -= principalPay;
+    schedule.push({ month: m, principal: principalPay, interest, payment, balance });
+  }
+  return schedule;
+}
+
+// ---- 포맷 도우미 ----
+const fmtWon = (n) => Math.round(n).toLocaleString("ko-KR") + "원";
+const fmtNum = (n, raw) => raw ? n.toLocaleString("ko-KR", { maximumFractionDigits: 2 }) : Math.round(n).toLocaleString("ko-KR");
+function formatManToKorean(man) {
+  if (!Number.isFinite(man) || man < 0) return "-";
+  const eok = Math.floor(man / 10000);
+  const rest = Math.round(man % 10000);
+  if (eok === 0) return `${rest.toLocaleString("ko-KR")}만 원`;
+  if (rest === 0) return `${eok}억 원`;
+  return `${eok}억 ${rest.toLocaleString("ko-KR")}만 원`;
+}
+function formatMonths(months) {
+  const y = Math.floor(months / 12);
+  const m = months % 12;
+  if (y === 0) return `${m}개월`;
+  if (m === 0) return `${y}년`;
+  return `${y}년 ${m}개월`;
+}
+
+// ---- 상태 및 DOM ----
+const state = {
+  principalMan: 17500,
+  ratePct: 4.5,
+  months: 360,
+  roundWon: true,
+  schedMode: "a",
+  schedOpen: false,
+  testsOpen: false
+};
+
+const elPrincipal = document.getElementById("principal");
+const elRate = document.getElementById("rate");
+const elMonths = document.getElementById("months");
+const elError = document.getElementById("error-msg");
+
+function saveLocal(key, val) {
+  try { localStorage.setItem(key, String(val)); } catch (_) {}
+}
+function loadLocal() {
+  try {
+    const p = localStorage.getItem("loan_principal_man");
+    const r = localStorage.getItem("loan_rate_pct");
+    const m = localStorage.getItem("loan_months");
+    const rd = localStorage.getItem("loan_round");
+    if (p !== null && Number.isFinite(Number(p))) state.principalMan = Number(p);
+    if (r !== null && Number.isFinite(Number(r))) state.ratePct = Number(r);
+    if (m !== null && Number.isInteger(Number(m))) state.months = Number(m);
+    if (rd === "raw" || rd === "won") state.roundWon = (rd === "won");
+  } catch (_) {}
+}
+
+function summarize(sched) {
+  const totalInterest = sched.reduce((s, x) => s + x.interest, 0);
+  const totalPayment = sched.reduce((s, x) => s + x.payment, 0);
+  return {
+    first: sched[0].payment,
+    last: sched[sched.length - 1].payment,
+    totalInterest,
+    totalPayment
+  };
+}
+
+function renderSchedule(schedA, schedB) {
+  const tbody = document.getElementById("sched-body");
+  const sched = state.schedMode === "a" ? schedA : schedB;
+  const rows = [];
+  const raw = !state.roundWon;
+  const pushRow = (r) => {
+    rows.push(`<tr><td>${r.month}개월</td><td>${fmtNum(r.principal, raw)}</td><td>${fmtNum(r.interest, raw)}</td><td>${fmtNum(r.payment, raw)}</td><td>${fmtNum(r.balance, raw)}</td></tr>`);
+  };
+  if (sched.length <= 24) {
+    sched.forEach(pushRow);
+  } else {
+    sched.slice(0, 12).forEach(pushRow);
+    rows.push(`<tr class="skip-row"><td colspan="5">중간 ${sched.length - 24}개월 생략 (처음 12개월 · 마지막 12개월 표시)</td></tr>`);
+    sched.slice(-12).forEach(pushRow);
+  }
+  tbody.innerHTML = rows.join("");
+}
+
+function render() {
+  const principal = state.principalMan * 10000;
+  const annualRate = state.ratePct / 100;
+  const months = state.months;
+
+  document.getElementById("principal-kr").textContent = formatManToKorean(state.principalMan);
+  document.getElementById("years-kr").textContent = formatMonths(months);
+  document.getElementById("round-label").textContent = state.roundWon ? "원 단위 반올림" : "이론값(소수점)";
+
+  try {
+    const schedA = buildEqualPaymentSchedule(principal, annualRate, months, state.roundWon);
+    const schedB = buildEqualPrincipalSchedule(principal, annualRate, months, state.roundWon);
+    elError.classList.remove("show");
+
+    const sumA = summarize(schedA);
+    const sumB = summarize(schedB);
+    const diffInt = sumA.totalInterest - sumB.totalInterest;
+
+    document.getElementById("hero-pmt").innerHTML = `${Math.round(sumA.first).toLocaleString("ko-KR")}<span class="unit">원</span>`;
+    document.getElementById("hero-ep-first").textContent = fmtWon(sumB.first);
+    document.getElementById("hero-diff").textContent = diffInt > 0 ? `${fmtWon(diffInt)} 절약` : "0원";
+
+    document.getElementById("tbl-a-first").textContent = fmtWon(sumA.first);
+    document.getElementById("tbl-b-first").textContent = fmtWon(sumB.first);
+    document.getElementById("tbl-a-last").textContent = fmtWon(sumA.last);
+    document.getElementById("tbl-b-last").textContent = fmtWon(sumB.last);
+    document.getElementById("tbl-a-int").textContent = fmtWon(sumA.totalInterest);
+    document.getElementById("tbl-b-int").textContent = fmtWon(sumB.totalInterest);
+    document.getElementById("tbl-a-total").textContent = fmtWon(sumA.totalPayment);
+    document.getElementById("tbl-b-total").textContent = fmtWon(sumB.totalPayment);
+
+    const maxInt = Math.max(sumA.totalInterest, sumB.totalInterest, 1);
+    document.getElementById("bar-a").style.width = `${(sumA.totalInterest / maxInt) * 100}%`;
+    document.getElementById("bar-b").style.width = `${(sumB.totalInterest / maxInt) * 100}%`;
+    document.getElementById("bar-a-txt").textContent = fmtWon(sumA.totalInterest);
+    document.getElementById("bar-b-txt").textContent = fmtWon(sumB.totalInterest);
+
+    const deltaBox = document.getElementById("delta-box");
+    if (diffInt > 0) {
+      const firstGap = sumB.first - sumA.first;
+      deltaBox.innerHTML = `<strong>원금균등</strong>을 고르면 첫 달 부담은 <strong>${fmtWon(firstGap)}</strong> 더 크지만, 만기까지 총이자를 <strong>${fmtWon(diffInt)}</strong> 아낍니다.`;
+    } else {
+      deltaBox.textContent = "금리 0%이거나 1개월 상환 조건이라 두 방식의 총이자가 같습니다.";
+    }
+
+    // 금리 +0.5%p 비교
+    const bumpSched = buildEqualPaymentSchedule(principal, annualRate + 0.005, months, state.roundWon);
+    const bumpSum = summarize(bumpSched);
+    const bumpPmt = bumpSum.first - sumA.first;
+    const bumpTot = bumpSum.totalInterest - sumA.totalInterest;
+    document.getElementById("rate-compare").textContent =
+      `금리가 0.5%p(${(state.ratePct + 0.5).toFixed(1)}%) 오르면 원리금균등 기준 월 ${fmtWon(bumpPmt)}, 총이자 ${fmtWon(bumpTot)} 더 늘어납니다.`;
+
+    if (state.schedOpen) renderSchedule(schedA, schedB);
+  } catch (e) {
+    elError.textContent = e.message;
+    elError.classList.add("show");
+  }
+}
+
+function syncInputsFromState() {
+  elPrincipal.value = state.principalMan;
+  elRate.value = state.ratePct;
+  elMonths.value = state.months;
+  document.querySelectorAll("[data-round]").forEach(btn => {
+    const active = btn.dataset.round === (state.roundWon ? "won" : "raw");
+    btn.classList.toggle("active", active);
+    btn.setAttribute("aria-selected", active ? "true" : "false");
+  });
+}
+
+// ---- 이벤트 연결 ----
+elPrincipal.addEventListener("input", () => {
+  state.principalMan = Number(elPrincipal.value);
+  saveLocal("loan_principal_man", state.principalMan);
+  clearPresetActive();
+  render();
+});
+elRate.addEventListener("input", () => {
+  state.ratePct = Number(elRate.value);
+  saveLocal("loan_rate_pct", state.ratePct);
+  clearPresetActive();
+  render();
+});
+elMonths.addEventListener("input", () => {
+  state.months = Number(elMonths.value);
+  saveLocal("loan_months", state.months);
+  clearPresetActive();
+  render();
+});
+
+function clearPresetActive() {
+  document.querySelectorAll("#presets .chip").forEach(c => c.classList.remove("active"));
+}
+
+document.querySelectorAll("#presets .chip").forEach(chip => {
+  chip.addEventListener("click", () => {
+    state.principalMan = Number(chip.dataset.principal);
+    state.ratePct = Number(chip.dataset.rate);
+    state.months = Number(chip.dataset.months);
+    saveLocal("loan_principal_man", state.principalMan);
+    saveLocal("loan_rate_pct", state.ratePct);
+    saveLocal("loan_months", state.months);
+    clearPresetActive();
+    chip.classList.add("active");
+    syncInputsFromState();
+    render();
+  });
+});
+
+document.querySelectorAll("[data-add-principal]").forEach(btn => {
+  btn.addEventListener("click", () => {
+    state.principalMan = Math.max(0, (Number(state.principalMan) || 0) + Number(btn.dataset.addPrincipal));
+    saveLocal("loan_principal_man", state.principalMan);
+    clearPresetActive();
+    syncInputsFromState();
+    render();
+  });
+});
+
+document.querySelectorAll("[data-months]").forEach(btn => {
+  btn.addEventListener("click", () => {
+    state.months = Number(btn.dataset.months);
+    saveLocal("loan_months", state.months);
+    clearPresetActive();
+    syncInputsFromState();
+    render();
+  });
+});
+
+document.querySelectorAll("[data-round]").forEach(btn => {
+  btn.addEventListener("click", () => {
+    state.roundWon = btn.dataset.round === "won";
+    saveLocal("loan_round", state.roundWon ? "won" : "raw");
+    syncInputsFromState();
+    render();
+  });
+});
+
+document.getElementById("sched-toggle").addEventListener("click", () => {
+  state.schedOpen = !state.schedOpen;
+  document.getElementById("sched-wrap").classList.toggle("open", state.schedOpen);
+  document.getElementById("sched-arrow").textContent = state.schedOpen ? "닫기" : "열기";
+  document.getElementById("sched-toggle").setAttribute("aria-expanded", String(state.schedOpen));
+  if (state.schedOpen) render();
+});
+
+document.querySelectorAll("[data-sched-mode]").forEach(btn => {
+  btn.addEventListener("click", () => {
+    state.schedMode = btn.dataset.schedMode;
+    document.querySelectorAll("[data-sched-mode]").forEach(b => b.classList.toggle("active", b === btn));
+    render();
+  });
+});
+
+// ---- 21개 검증 테스트 (실제 브라우저 내장 실행) ----
+function runBuiltinTests() {
+  const P = 10_000_000, r = 0.06, n = 12;
+  const near = (a, b, tol = 0.01) => {
+    if (Math.abs(a - b) > tol) throw new Error(`예상 ${b}, 실제 ${a}`);
+  };
+  const mustThrow = (fn) => {
+    let threw = false;
+    try { fn(); } catch (_) { threw = true; }
+    if (!threw) throw new Error("예외가 발생해야 함");
+  };
+  const ep = () => buildEqualPrincipalSchedule(P, r, n, false);
+  const cases = [
+    ["TC01 원리금균등 월 상환액", () => near(equalPaymentRaw(P, r, n), 860664.30, 1)],
+    ["TC02 원리금균등 총이자", () => near(equalPaymentRaw(P, r, n) * n - P, 327971.60, 12)],
+    ["TC03 원금균등 월 상환원금", () => near(ep()[0].principal, P / n)],
+    ["TC04 원금균등 첫 달 이자", () => near(ep()[0].interest, 50000)],
+    ["TC05 원금균등 첫 달 상환액", () => near(ep()[0].payment, 883333.3333)],
+    ["TC06 원금균등 마지막 달 이자", () => near(ep()[11].interest, 4166.6667)],
+    ["TC07 원금균등 총이자", () => near(ep().reduce((s, x) => s + x.interest, 0), 325000)],
+    ["TC08 원금균등 최종 잔액", () => near(ep()[11].balance, 0)],
+    ["TC09 금리 0%", () => near(equalPaymentRaw(12_000_000, 0, 12), 1_000_000)],
+    ["TC10 원금 0원", () => near(equalPaymentRaw(0, 0.06, 12), 0)],
+    ["TC11 기간 0개월 예외", () => mustThrow(() => equalPaymentRaw(P, 0.06, 0))],
+    ["TC12 기간 음수 예외", () => mustThrow(() => equalPaymentRaw(P, 0.06, -12))],
+    ["TC13 원금 음수 예외", () => mustThrow(() => equalPaymentRaw(-1_000_000, 0.06, 12))],
+    ["TC14 금리 음수 예외", () => mustThrow(() => equalPaymentRaw(P, -0.01, 12))],
+    ["TC15 상환기간 1개월", () => near(equalPaymentRaw(P, 0.06, 1), 10_050_000)],
+    ["TC16 금리 누락 예외", () => mustThrow(() => equalPaymentRaw(P, undefined, 12))],
+    ["TC17 문자 입력 예외", () => mustThrow(() => equalPaymentRaw("천만원", 0.06, 12))],
+    ["TC18 매우 큰 원금", () => { if (!Number.isFinite(equalPaymentRaw(1_000_000_000_000, 0.06, 360))) throw new Error("유한수 아님"); }],
+    ["TC19 원금 상환 합계", () => near(ep().reduce((s, x) => s + x.principal, 0), P)],
+    ["TC20 총상환액 정합성", () => { const sc = ep(); near(sc.reduce((s, x) => s + x.payment, 0), P + sc.reduce((s, x) => s + x.interest, 0)); }],
+    ["TC21 원금균등 이자 감소", () => { const sc = ep(); for (let i = 1; i < sc.length; i++) if (sc[i].interest > sc[i - 1].interest) throw new Error("이자 증가"); }]
+  ];
+  let pass = 0;
+  const list = document.getElementById("test-list");
+  list.innerHTML = "";
+  cases.forEach(([name, fn]) => {
+    const row = document.createElement("div");
+    row.className = "test-row";
+    try {
+      fn();
+      pass++;
+      row.innerHTML = `<span>${name}</span><span class="badge-pass">PASS</span>`;
+    } catch (e) {
+      row.innerHTML = `<span>${name}</span><span class="badge-fail">FAIL</span>`;
+    }
+    list.appendChild(row);
+  });
+  document.getElementById("test-summary").textContent = `계산식 검증 결과: PASS ${pass} / ${cases.length}`;
+}
+
+document.getElementById("test-toggle").addEventListener("click", () => {
+  state.testsOpen = !state.testsOpen;
+  if (state.testsOpen) runBuiltinTests();
+  document.getElementById("test-list").classList.toggle("open", state.testsOpen);
+  document.getElementById("test-arrow").textContent = state.testsOpen ? "닫기" : "실행";
+  document.getElementById("test-toggle").setAttribute("aria-expanded", String(state.testsOpen));
+});
+
+loadLocal();
+syncInputsFromState();
+render();
+</script>
+</body>
+</html>
